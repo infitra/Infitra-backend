@@ -182,18 +182,9 @@ export function LoginForm() {
               />
             </div>
             <div>
-              <div className="flex items-baseline justify-between">
-                <label htmlFor="password" className={labelClass} style={labelStyle}>
-                  Password
-                </label>
-                <Link
-                  href="/forgot-password"
-                  className="text-xs mb-2 hover:opacity-80"
-                  style={{ color: "#0891b2", fontWeight: 600 }}
-                >
-                  Forgot password?
-                </Link>
-              </div>
+              <label htmlFor="password" className={labelClass} style={labelStyle}>
+                Password
+              </label>
               <input
                 id="password"
                 name="password"
@@ -204,6 +195,15 @@ export function LoginForm() {
                 className={inputClass}
                 style={inputStyle}
               />
+              <div className="mt-2 text-right">
+                <Link
+                  href="/forgot-password"
+                  className="text-xs hover:opacity-80"
+                  style={{ color: "#0891b2", fontWeight: 600 }}
+                >
+                  Forgot password?
+                </Link>
+              </div>
             </div>
             <button
               type="submit"
