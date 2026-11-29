@@ -114,3 +114,21 @@ enabled = true
 verify_jwt = true
 import_map = "./functions/email_outbox_drain/deno.json"
 entrypoint = "./functions/email_outbox_drain/index.ts"
+
+# Auth emails (password reset, 29 Nov 2026). Supabase Auth sends these itself
+# through Resend SMTP (Dashboard > Authentication > Emails > SMTP Settings),
+# never through app_email_outbox: that table keeps every body it sends, and a
+# reset link is a live key to the account. These files are the source of
+# truth; production holds pasted copies (Dashboard > Authentication > Emails),
+# so an edit here is pasted there in the same change. The reset link is a
+# fixed www.infitra.fit address, never the Site URL or a requester's redirect.
+# CLI quirk (v2.62): template paths resolve from the repo root, notification
+# paths from supabase/. Both forms below are what the CLI actually loads.
+[auth.email.template.recovery]
+subject = "Set a new password for INFITRA"
+content_path = "./supabase/templates/recovery.html"
+
+[auth.email.notification.password_changed]
+enabled = true
+subject = "Your INFITRA password was changed"
+content_path = "./templates/password_changed.html"

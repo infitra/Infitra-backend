@@ -1,8 +1,12 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { after } from "next/server";
+import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
+import { createAnonClient } from "@/lib/supabase/anon";
 import { resolvePostAuth } from "@/lib/auth/post-auth";
+import { RESET_COOKIE, RESET_COOKIE_PATH } from "@/lib/auth/reset";
 
 /**
  * Sign up.
@@ -203,11 +207,109 @@ export async function signOut() {
   await supabase.auth.signOut();
 
   // Clear the onboarded cookie so proxy re-checks on next login
-  const { cookies } = await import("next/headers");
   const cookieStore = await cookies();
   cookieStore.delete("x-onboarded");
 
   redirect("/login");
+}
+
+/**
+ * Password reset, step 1 (29 Nov 2026): ask Supabase Auth to email a
+ * reset link. Supabase owns the key (one use, one hour, newest link wins,
+ * one request per address per minute) and sends the mail through Resend
+ * SMTP from its own template (supabase/templates/recovery.html). It never
+ * passes through app_email_outbox, which keeps every body it sends: a
+ * reset link is a live key to the account.
+ *
+ * No account enumeration: the answer is identical for a known address, an
+ * unknown one, a rate-limited one and a failure. The request itself runs
+ * in after(), once the response is out, so not even the response time
+ * differs between an address that gets a mail and one that does not.
+ * The anon client is cookie-free, so nothing is planted on the requester.
+ */
+export async function requestPasswordReset(
+  _prevState: unknown,
+  formData: FormData,
+): Promise<{ sentTo?: string; error?: string } | null> {
+  const email = ((formData.get("email") as string | null) ?? "").trim().toLowerCase();
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { error: "Enter the email address you use for INFITRA." };
+  }
+
+  after(async () => {
+    const { error } = await createAnonClient().auth.resetPasswordForEmail(email);
+    // Never the address: logs are no place for it.
+    if (error) console.error("password reset request failed:", error.code ?? error.status);
+  });
+
+  return { sentTo: email };
+}
+
+/**
+ * Password reset, step 2: spend the key parked by /auth/reset and set
+ * the new password, in one press of the button.
+ *
+ * Every check that can fail without spending the key runs first, since a
+ * verified key is gone: after verifyOtp the only way back is a new link.
+ * Success signs out every other device on the account (a reset often
+ * follows a suspected break-in) and lands the person where sign-in would.
+ */
+export async function setNewPassword(
+  _prevState: unknown,
+  formData: FormData,
+): Promise<{ error?: string; expired?: boolean } | null> {
+  const password = (formData.get("password") as string | null) ?? "";
+  const repeat = (formData.get("password_repeat") as string | null) ?? "";
+
+  if (password.length < 8) return { error: "Use at least 8 characters." };
+  // Supabase Auth stores bcrypt hashes, which read 72 characters at most.
+  if (password.length > 72) return { error: "Use at most 72 characters." };
+  if (password !== repeat) return { error: "The two passwords are not the same." };
+
+  const cookieStore = await cookies();
+  const tokenHash = cookieStore.get(RESET_COOKIE)?.value;
+  if (!tokenHash) return { expired: true };
+  // One attempt per key, whatever happens next.
+  cookieStore.set(RESET_COOKIE, "", { path: RESET_COOKIE_PATH, maxAge: 0 });
+
+  const supabase = await createClient();
+  const { data, error } = await supabase.auth.verifyOtp({
+    type: "recovery",
+    token_hash: tokenHash,
+  });
+  if (error || !data.user) return { expired: true };
+
+  const { error: updateError } = await supabase.auth.updateUser({ password });
+  // Typing the current password means they remember it: that is a
+  // successful recovery too, not an error to show.
+  if (updateError && updateError.code !== "same_password") {
+    console.error("password reset update failed:", updateError.code ?? updateError.status);
+    await supabase.auth.signOut({ scope: "local" });
+    return {
+      expired: true,
+      error: "We could not save the new password. Request a new link and try again.",
+    };
+  }
+
+  await supabase.auth.signOut({ scope: "others" });
+
+  const { data: profile } = await supabase
+    .from("app_profile")
+    .select("role")
+    .eq("id", data.user.id)
+    .maybeSingle();
+
+  if (profile?.role === "creator" || profile?.role === "admin") {
+    await grantBetaAccess();
+  }
+
+  redirect(
+    await resolvePostAuth({
+      supabase,
+      user: data.user,
+      role: (profile?.role as "creator" | "participant" | "admin" | null) ?? null,
+    }),
+  );
 }
 
 /**
@@ -217,7 +319,6 @@ export async function signOut() {
 async function grantBetaAccess() {
   const code = process.env.BETA_ACCESS_CODE;
   if (!code) return; // wall already lifted — nothing to grant
-  const { cookies } = await import("next/headers");
   const cookieStore = await cookies();
   cookieStore.set("x-beta-access", code, {
     httpOnly: true,

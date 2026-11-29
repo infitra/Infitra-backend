@@ -182,9 +182,18 @@ export function LoginForm() {
               />
             </div>
             <div>
-              <label htmlFor="password" className={labelClass} style={labelStyle}>
-                Password
-              </label>
+              <div className="flex items-baseline justify-between">
+                <label htmlFor="password" className={labelClass} style={labelStyle}>
+                  Password
+                </label>
+                <Link
+                  href="/forgot-password"
+                  className="text-xs mb-2 hover:opacity-80"
+                  style={{ color: "#0891b2", fontWeight: 600 }}
+                >
+                  Forgot password?
+                </Link>
+              </div>
               <input
                 id="password"
                 name="password"

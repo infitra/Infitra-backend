@@ -28,6 +28,12 @@ const PUBLIC_ROUTES = [
   // while INFITRA is invite-only; expert accounts come through invites.
   "/login",
   "/auth/callback",
+  // Password reset (29 Nov 2026): whoever forgot their password has no
+  // session, and participants have no wall cookie either. /auth/reset only
+  // parks the email link's key and redirects; /reset-password spends it.
+  "/forgot-password",
+  "/auth/reset",
+  "/reset-password",
   "/test-wave-light",
   "/sitemap.xml",
   "/robots.txt",
