@@ -29,6 +29,17 @@ const OK = "#0a7a4b";
 const BAD = "#b42318";
 const WARN = "#b45309";
 
+// Supabase Free plan database limit. It changes with the plan: update it on
+// the Pro flip (29 Nov 2026, after pg_cron history pushed us past it). The
+// storage line turns amber at 60% (300 MB) and red at 80% (400 MB) of it.
+const DB_LIMIT_MB = 500;
+
+const mb = (bytes: number | null | undefined) => {
+  if (bytes == null) return "–";
+  const v = Number(bytes) / (1024 * 1024);
+  return `${v < 10 ? v.toFixed(1) : Math.round(v)} MB`;
+};
+
 const chf = (cents: number | null | undefined) =>
   cents == null ? "–" : formatMoney(Number(cents));
 
@@ -268,6 +279,9 @@ function Pulse({ pulse }: { pulse: J }) {
   const edge: J[] = pulse?.edge_calls_24h ?? [];
   const failedEmails: J[] = pulse?.outbox_failed_rows ?? [];
   const receiptsHistorical = pulse?.receipts_missing_historical ?? 0;
+  const storage = pulse?.storage ?? {};
+  const dbShare = Number(storage.db_bytes ?? 0) / (DB_LIMIT_MB * 1024 * 1024);
+  const dbColor = dbShare >= 0.8 ? BAD : dbShare >= 0.6 ? WARN : OK;
 
   const red = checks.filter((c) => !c.ok);
   const failingByDomain = (d: string) => checks.filter((c) => c.domain === d && !c.ok).length;
@@ -332,8 +346,10 @@ function Pulse({ pulse }: { pulse: J }) {
             c.expected_every_minutes >= 1440
               ? "day"
               : `${c.expected_every_minutes} min`,
-            <span key="st" style={{ color: c.last_status === "succeeded" ? OK : BAD, fontWeight: 600 }}>
-              {c.last_status ?? "never ran"}
+            // A job not run yet only alarms once it misses its own window
+            // (admin_pulse counts that from when it was scheduled).
+            <span key="st" style={{ color: c.last_status === "succeeded" ? OK : c.last_status == null && !c.is_stale ? MUT : BAD, fontWeight: 600 }}>
+              {c.last_status ?? (c.is_stale ? "never ran" : "not run yet")}
             </span>,
             dt(c.last_run_at),
             <span key="m" style={c.is_stale ? { color: BAD, fontWeight: 700 } : undefined}>
@@ -341,6 +357,14 @@ function Pulse({ pulse }: { pulse: J }) {
             </span>,
           ])}
         />
+        <p className="text-sm mt-3">
+          <span style={{ color: dbColor, fontWeight: 700 }}>
+            Database {mb(storage.db_bytes)} of {DB_LIMIT_MB} MB
+          </span>
+          <span className="text-xs" style={{ color: MUT }}>
+            {" "}· scheduler history {mb(storage.cron_history_bytes)} · pg_net responses {mb(storage.http_responses_bytes)}
+          </span>
+        </p>
       </Card>
 
       {/* Full check list: green rows prove WHAT was verified, not just that

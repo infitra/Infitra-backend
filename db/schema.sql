@@ -1065,6 +1065,8 @@ begin
             p.created_at, p.is_founding_expert,
             p.workspace_enabled, p.entity_type, p.community_visibility, p.announce_ok,
             p.brings, p.seeks, p.link_url,
+            exists (select 1 from app_email_outbox o
+                     where o.user_id = p.id and o.kind = 'network_welcome' and o.target_id = p.id) as card_was_live,
             u.email,
             u.banned_until,
             u.raw_user_meta_data ->> 'terms_version' as terms_version,
@@ -1112,13 +1114,16 @@ begin
         'last_run_at', c.end_time,
         'minutes_since_run', c.mins,
         'expected_every_minutes', c.period,
-        'is_stale', c.active and (c.mins is null or c.mins > c.period * 2 + 10)
+        'is_stale', c.active and (coalesce(c.mins, c.mins_registered) is null
+                                   or coalesce(c.mins, c.mins_registered) > c.period * 2 + 10)
     ) order by c.jobname), '[]'::jsonb) into v_cron
     from (
         select
             j.jobname, j.schedule, j.active, d.status, d.end_time,
             case when d.end_time is null then null
                  else (extract(epoch from (now() - d.end_time)) / 60)::int end as mins,
+            case when d.end_time is null and d.updated_at is not null
+                 then (extract(epoch from (now() - d.updated_at)) / 60)::int end as mins_registered,
             case
                 when j.schedule = '* * * * *' then 1
                 when j.schedule ~ '^\*/[0-9]+ \* \* \* \*$' then substring(j.schedule from '^\*/([0-9]+)')::int
@@ -1236,6 +1241,11 @@ begin
               and not exists (select 1 from app_email_outbox o where o.tx_id = t.id and o.kind = 'receipt')
         ),
         'receipt_era_started', v_receipt_era,
+        'storage', jsonb_build_object(
+            'db_bytes', pg_database_size(current_database()),
+            'cron_history_bytes', pg_total_relation_size('cron.job_run_details'),
+            'http_responses_bytes', pg_total_relation_size('net._http_response')
+        ),
         'cron', v_cron,
         'edge_calls_24h', (
             select coalesce(jsonb_agg(jsonb_build_object('fn', fn, 'calls', calls) order by calls desc), '[]'::jsonb)
@@ -2375,6 +2385,28 @@ ALTER FUNCTION "public"."app_html_escape"("t" "text") OWNER TO "postgres";
 
 
 COMMENT ON FUNCTION "public"."app_html_escape"("t" "text") IS 'HTML-escapes &, <, > for embedding user text in outbox email bodies. Null-safe (null → empty string).';
+
+
+
+CREATE OR REPLACE FUNCTION "public"."app_prune_scheduler_history"() RETURNS bigint
+    LANGUAGE "sql"
+    SET "search_path" TO ''
+    AS $$
+  -- start_time, not end_time: a run that crashed has no end_time and would
+  -- otherwise never be pruned.
+  with gone as (
+    delete from cron.job_run_details
+     where start_time < now() - interval '14 days'
+    returning 1
+  )
+  select count(*) from gone;
+$$;
+
+
+ALTER FUNCTION "public"."app_prune_scheduler_history"() OWNER TO "postgres";
+
+
+COMMENT ON FUNCTION "public"."app_prune_scheduler_history"() IS 'Deletes pg_cron run history older than 14 days; returns rows deleted. Nightly via prune-scheduler-history (29 Nov 2026, after the database outgrew the Free plan).';
 
 
 
@@ -6507,10 +6539,7 @@ begin
      and p.display_name is not null
      and p.community_visibility = 'public';
 
-  if p_public_only then
-    -- Not launched publicly yet: nothing leaves the network.
-    return jsonb_build_object('authorized', true, 'count', 0, 'members', '[]'::jsonb);
-  else
+  if not p_public_only then
     if v_uid is null then
       return jsonb_build_object('authorized', false, 'reason', 'not_authenticated',
                                 'count', 0, 'members', '[]'::jsonb);
@@ -6536,26 +6565,32 @@ begin
                'username', p.username,
                'entity_type', p.entity_type,
                'is_founding_expert', p.is_founding_expert,
-               'brings', p.brings,
-               'seeks', p.seeks,
+               'brings', case when p_public_only then null else p.brings end,
+               'seeks', case when p_public_only then null else p.seeks end,
                'link_url', case when p_public_only then null else p.link_url end,
                'facts', jsonb_build_object('city', p.profile_facts->>'city'),
-               'credentials', coalesce((
+               'credentials', case when p_public_only then '[]'::jsonb else coalesce((
                  select jsonb_agg(jsonb_build_object(
                           'kind', c.kind, 'title', c.title, 'org', c.org,
                           'year', c.year, 'year_end', c.year_end)
                         order by c.sort_order, c.created_at)
                    from app_expert_credential c
                   where c.profile_id = p.id
-               ), '[]'::jsonb)
+               ), '[]'::jsonb) end
              ) as card
         from app_profile p
        where p.role in ('creator', 'admin')
          and p.display_name is not null
          and p.community_visibility = 'public'
+         and not (p_public_only and p.avatar_url is null)
+         and not (p_public_only and exists (
+               select 1 from auth.users u
+                where u.id = p.id and lower(u.email) like '%@resend.dev'))
     ) cards;
 
-  return jsonb_build_object('authorized', true, 'count', v_count, 'members', v_members);
+  return jsonb_build_object('authorized', true,
+                            'count', case when p_public_only then 0 else v_count end,
+                            'members', v_members);
 end;
 $$;
 
@@ -10072,7 +10107,7 @@ CREATE TABLE IF NOT EXISTS "public"."app_cron_health" (
 ALTER TABLE "public"."app_cron_health" OWNER TO "postgres";
 
 
-COMMENT ON TABLE "public"."app_cron_health" IS 'One row per pg_cron job: its latest run. Refreshed every minute from cron.job_run_details by an incremental runid read, because that table is 155MB with no usable index and scanning it blew the admin board''s 8s statement timeout (24 Sep 2026).';
+COMMENT ON TABLE "public"."app_cron_health" IS 'One row per pg_cron job: its latest COMPLETED run. Refreshed every minute from cron.job_run_details by an incremental runid read (24 Sep 2026). end_time null = scheduled, not yet run; updated_at is then when it was registered and starts its staleness clock (29 Nov 2026).';
 
 
 
@@ -14990,6 +15025,11 @@ GRANT ALL ON FUNCTION "public"."app_handle_new_user"() TO "supabase_auth_admin";
 GRANT ALL ON FUNCTION "public"."app_html_escape"("t" "text") TO "anon";
 GRANT ALL ON FUNCTION "public"."app_html_escape"("t" "text") TO "authenticated";
 GRANT ALL ON FUNCTION "public"."app_html_escape"("t" "text") TO "service_role";
+
+
+
+REVOKE ALL ON FUNCTION "public"."app_prune_scheduler_history"() FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."app_prune_scheduler_history"() TO "service_role";
 
 
 
