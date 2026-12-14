@@ -1,0 +1,8 @@
+{
+  "title": "Something went wrong",
+  "body": "That wasn’t supposed to happen. Try again — and if it sticks, reload the page (it’s often just an out-of-date tab).",
+  "retry": "Try again",
+  "reload": "Reload the page",
+  "reference": "ref: {digest}",
+  "notFound": "This page could not be found."
+}

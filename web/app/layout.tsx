@@ -1,13 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
-import Script from "next/script";
-import "./globals.css";
 
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
-});
+/**
+ * The top-level layout holds what is the same for the whole site: the
+ * metadata and the viewport. It renders no markup of its own. <html> and
+ * <body> come from app/[locale]/layout.tsx, which knows the language.
+ *
+ * The metadata stays HERE, next to app/opengraph-image.tsx, on purpose. Next
+ * merges a generated preview image into the metadata of the folder it sits
+ * in, and an `openGraph` object declared one level further down replaces the
+ * one above it whole, image included. Moving this block into [locale] drops
+ * og:image and twitter:image from every page.
+ */
 
 export const viewport: Viewport = {
   // Tints the browser chrome (iOS Safari bars, Android status bar) to the
@@ -17,20 +20,6 @@ export const viewport: Viewport = {
 };
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://www.infitra.fit";
-// Umami analytics (cloud.umami.is) — cookieless, so no consent banner
-// needed, and the free tier (100k events/mo) is far beyond pilot volume.
-// Replaced Plausible before activation: Plausible turned out to be paid
-// after a 30-day trial. Inert until NEXT_PUBLIC_UMAMI_WEBSITE_ID is set in
-// the Vercel env, so this code ships now and goes live the moment the
-// account exists. Swapping providers again is this block + lib/analytics.ts.
-// Accept either the bare website UUID or a pasted <script> tag: Umami's UI
-// hands you the whole snippet, and pasting that verbatim silently nests the
-// tag inside data-website-id, so tracking looks configured but records
-// nothing. Extract the first UUID and ignore the rest.
-const UMAMI_WEBSITE_ID = (process.env.NEXT_PUBLIC_UMAMI_WEBSITE_ID ?? "")
-  .match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i)?.[0];
-const UMAMI_SRC =
-  process.env.NEXT_PUBLIC_UMAMI_SRC ?? "https://cloud.umami.is/script.js";
 // The line social scrapers quote under the share card. It deliberately says
 // something the card does NOT: the card carries the claim, the og:title
 // carries the slogan, and this says what the thing actually is, which is the
@@ -39,7 +28,8 @@ const UMAMI_SRC =
 // people who have never heard the term.
 const DESCRIPTION =
   "Experts, studios and gyms create one live experience together: online, over a few weeks, live on video, with a group that stays connected in between.";
-// Search results quote the page's own description instead (app/page.tsx),
+// Search results quote the page's own description instead
+// (app/[locale]/page.tsx),
 // which opens with the claim. Both are correct for where they land.
 const SOCIAL_TITLE = "INFITRA · Professional collaboration made easy";
 
@@ -66,40 +56,6 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="en" className={`${inter.variable} h-full`}>
-      <head>
-        {/* General Sans is SELF-HOSTED (globals.css @font-face, files in
-            public/fonts) — the old Fontshare CDN link sent every visitor's
-            IP to a third party and was undisclosed in the privacy policy.
-            Upright weights only: the INFITRA wordmark's italic look comes
-            from the browser synthesising oblique from the upright bold;
-            real italic variants would lose the brand feel. */}
-        <link
-          rel="preload"
-          href="/fonts/general-sans-700.woff2"
-          as="font"
-          type="font/woff2"
-          crossOrigin="anonymous"
-        />
-      </head>
-      {/* no bg-surface here — the utility would override the #F2EFE8 canvas
-          rule in globals.css with the grey surface token */}
-      <body className="min-h-full flex flex-col antialiased text-on-surface">
-        {children}
-        {UMAMI_WEBSITE_ID && (
-          <Script
-            src={UMAMI_SRC}
-            data-website-id={UMAMI_WEBSITE_ID}
-            strategy="afterInteractive"
-          />
-        )}
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return children;
 }

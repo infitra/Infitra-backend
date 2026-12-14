@@ -107,7 +107,7 @@ export async function attestSigningIdentity(prevState: unknown, formData: FormDa
   // The gate lives in the dashboard layout. Without this, the redirect to
   // the same URL is served from the router cache and the form shows again
   // although the row was written (seen 7 Sep 2026).
-  revalidatePath("/dashboard", "layout");
+  revalidatePath("/[locale]/dashboard", "layout");
   redirect("/dashboard");
 }
 
@@ -234,9 +234,12 @@ export async function joinFoundingNetwork(prevState: unknown, formData: FormData
   const { error } = await supabase.from("app_profile").update(updates).eq("id", user.id);
   if (error) return { error: error.message };
 
-  revalidatePath("/network");
-  revalidatePath("/founding-network");
-  revalidatePath("/");
+  // Route patterns, not addresses: pages live under app/[locale], and
+  // revalidatePath matches the route file, never the address in the browser.
+  // The pattern refreshes the page in every language at once.
+  revalidatePath("/[locale]/network", "page");
+  revalidatePath("/[locale]/founding-network", "page");
+  revalidatePath("/[locale]", "page");
   redirect(mode === "join" ? "/network?joined=1" : "/network");
 }
 

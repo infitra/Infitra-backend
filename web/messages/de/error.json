@@ -1,0 +1,8 @@
+{
+  "title": "Da ist etwas schiefgelaufen",
+  "body": "Das hätte nicht passieren sollen. Versuch es noch einmal. Wenn es wieder passiert, lade die Seite neu: Oft ist nur der Tab nicht mehr aktuell.",
+  "retry": "Nochmals versuchen",
+  "reload": "Seite neu laden",
+  "reference": "Ref.: {digest}",
+  "notFound": "Diese Seite gibt es nicht."
+}

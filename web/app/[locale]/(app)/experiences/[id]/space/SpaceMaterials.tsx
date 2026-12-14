@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
-import { MaterialSheet, restoreSheetDraft, type MaterialRow } from "@/app/(app)/dashboard/collaborate/[challengeId]/SessionMaterials";
+import { MaterialSheet, restoreSheetDraft, type MaterialRow } from "@/app/[locale]/(app)/dashboard/collaborate/[challengeId]/SessionMaterials";
 import { useExperienceSpaceStore } from "@/lib/experienceSpace/StoreProvider";
 
 /**

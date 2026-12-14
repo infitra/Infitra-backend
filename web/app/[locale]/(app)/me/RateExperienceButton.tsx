@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { submitExperienceReview } from "@/app/actions/review";
-import { StarRating } from "@/app/(app)/experiences/[id]/space/StarRating";
+import { StarRating } from "@/app/[locale]/(app)/experiences/[id]/space/StarRating";
 
 const ORANGE = "#FF6130";
 const INK = "#0F2229";

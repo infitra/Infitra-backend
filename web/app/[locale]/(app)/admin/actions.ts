@@ -15,7 +15,7 @@ async function callRpc(fn: string, args?: Record<string, unknown>): Promise<Acti
   const supabase = await createClient();
   const { data, error } = await supabase.rpc(fn, args);
   if (error) return { ok: false, error: error.message };
-  revalidatePath("/admin");
+  revalidatePath("/[locale]/admin", "page");
   return { ok: true, detail: data ?? undefined };
 }
 

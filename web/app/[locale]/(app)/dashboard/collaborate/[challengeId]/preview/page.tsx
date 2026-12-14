@@ -1,10 +1,10 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { PublicChallengeHero } from "@/app/(app)/experiences/[id]/PublicChallengeHero";
-import { PublicCreatorsBlock } from "@/app/(app)/experiences/[id]/PublicCreatorsBlock";
-import { PublicInsideExperienceBlock } from "@/app/(app)/experiences/[id]/PublicInsideExperienceBlock";
-import { PublicCommitBlock } from "@/app/(app)/experiences/[id]/PublicCommitBlock";
+import { PublicChallengeHero } from "@/app/[locale]/(app)/experiences/[id]/PublicChallengeHero";
+import { PublicCreatorsBlock } from "@/app/[locale]/(app)/experiences/[id]/PublicCreatorsBlock";
+import { PublicInsideExperienceBlock } from "@/app/[locale]/(app)/experiences/[id]/PublicInsideExperienceBlock";
+import { PublicCommitBlock } from "@/app/[locale]/(app)/experiences/[id]/PublicCommitBlock";
 import { loadBuyerRenderData } from "@/lib/challenges/buyerRenderData";
 import { resolveViewerTimeZone } from "@/lib/time/viewerTimeZone";
 

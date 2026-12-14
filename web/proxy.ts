@@ -1,5 +1,24 @@
 import { type NextRequest, NextResponse } from "next/server";
+import createIntlMiddleware from "next-intl/middleware";
+import { germanState } from "@/i18n/german";
+import { routing } from "@/i18n/routing";
 import { updateSession } from "@/lib/supabase/proxy";
+
+// Maps the address onto the [locale] folder: /apply is served by
+// app/[locale]/apply as English, /de/apply as German. It only reads the
+// address (i18n/routing.ts switches every kind of detection off).
+const handleLanguage = createIntlMiddleware(routing);
+
+// Addresses that are not pages in a language: files Next generates from the
+// app root. They are answered as they are, never mapped onto [locale].
+const LANGUAGE_FREE = ["/sitemap.xml", "/robots.txt", "/opengraph-image"];
+
+/** "/de/apply" → German + "/apply". Everything else is English, unchanged. */
+function splitLanguage(pathname: string): { german: boolean; path: string } {
+  if (pathname === "/de") return { german: true, path: "/" };
+  if (pathname.startsWith("/de/")) return { german: true, path: pathname.slice(3) };
+  return { german: false, path: pathname };
+}
 
 // Routes that are always public — no beta gate, no auth required.
 // /apply + /pilot-terms are the outreach funnel — a creator clicking
@@ -69,11 +88,34 @@ function isPublic(pathname: string): boolean {
 }
 
 export async function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
+  const { german, path: pathname } = splitLanguage(request.nextUrl.pathname);
+
+  // ── LANGUAGE ──────────────────────────────────────────────────
+  // A German address only answers for pages that exist in German. Anything
+  // else goes to the English page, so /de never shows English text.
+  const state = german ? germanState(pathname) : null;
+  if (german && !state) {
+    const url = request.nextUrl.clone();
+    url.pathname = pathname;
+    return NextResponse.redirect(url);
+  }
+  // The same address in the language of this request, for our own redirects.
+  const inLanguage = (path: string) =>
+    german && germanState(path) ? (path === "/" ? "/de" : `/de${path}`) : path;
+  // Finishes a request that may proceed: the page in its language, and for
+  // German pages still in review the instruction to keep them out of search.
+  const proceed = (sessionCookies?: NextResponse) => {
+    const response = LANGUAGE_FREE.includes(pathname)
+      ? NextResponse.next({ request })
+      : handleLanguage(request);
+    sessionCookies?.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    if (state === "review") response.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return response;
+  };
 
   // Always allow static assets and truly public routes
   if (isPublic(pathname)) {
-    return NextResponse.next();
+    return proceed();
   }
 
   // Skip auth token refresh for prefetch requests.
@@ -83,7 +125,7 @@ export async function proxy(request: NextRequest) {
     request.headers.get("purpose") === "prefetch" ||
     request.headers.get("next-router-prefetch") !== null
   ) {
-    return NextResponse.next();
+    return proceed();
   }
 
   // ── AUTH REFRESH ──────────────────────────────────────────────
@@ -106,8 +148,8 @@ export async function proxy(request: NextRequest) {
     // a bare /login with the buy intent gone and the purchase flow dead-ended.
     // Build a clean /beta-access URL (not a clone of the original request,
     // which would also leak the original query as loose params on the gate URL).
-    const url = new URL("/beta-access", request.url);
-    url.searchParams.set("next", pathname + request.nextUrl.search);
+    const url = new URL(inLanguage("/beta-access"), request.url);
+    url.searchParams.set("next", inLanguage(pathname) + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
 
@@ -130,8 +172,8 @@ export async function proxy(request: NextRequest) {
       pathname.startsWith("/me"))
   ) {
     const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    url.searchParams.set("next", pathname);
+    url.pathname = inLanguage("/login");
+    url.searchParams.set("next", inLanguage(pathname));
     return NextResponse.redirect(url);
   }
 
@@ -145,15 +187,15 @@ export async function proxy(request: NextRequest) {
 
     const url = request.nextUrl.clone();
     if (!profile?.display_name) {
-      url.pathname = "/onboarding";
+      url.pathname = inLanguage("/onboarding");
     } else if (profile.role === "creator" || profile.role === "admin") {
       // Founding-community accounts (workspace not yet enabled) live on the
       // network page; the workspace opens when the founder flips the flag.
-      url.pathname = profile.workspace_enabled ? "/dashboard" : "/network";
+      url.pathname = inLanguage(profile.workspace_enabled ? "/dashboard" : "/network");
     } else {
       // Participant home (Bundle 4.1). /discover doesn't exist yet —
       // /me is the actual landing for participants.
-      url.pathname = "/me";
+      url.pathname = inLanguage("/me");
     }
     return NextResponse.redirect(url);
   }
@@ -175,7 +217,7 @@ export async function proxy(request: NextRequest) {
 
       if (!profile?.display_name) {
         const url = request.nextUrl.clone();
-        url.pathname = "/onboarding";
+        url.pathname = inLanguage("/onboarding");
         return NextResponse.redirect(url);
       }
 
@@ -189,7 +231,9 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  return supabaseResponse;
+  // The session helper's response carries the refreshed auth cookies (and
+  // x-onboarded above); they are copied onto the response that serves the page.
+  return proceed(supabaseResponse);
 }
 
 export const config = {

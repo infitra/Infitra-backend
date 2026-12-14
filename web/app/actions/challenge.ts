@@ -588,7 +588,7 @@ export async function updateTribeCover(spaceId: string, coverImageUrl: string | 
     .eq("owner_id", user.id);
 
   if (error) return { error: error.message };
-  revalidatePath(`/me`);
+  revalidatePath("/[locale]/me", "page");
   return { success: true };
 }
 

@@ -28,7 +28,7 @@ import { ReactivateCard, ContinueStrip } from "./ViewOnlyBanner";
 import { Antechamber } from "./Antechamber";
 import { ProfileModalHost } from "@/app/components/ProfileModal";
 import { SpaceMaterialsProvider } from "./SpaceMaterials";
-import type { MaterialRow } from "@/app/(app)/dashboard/collaborate/[challengeId]/SessionMaterials";
+import type { MaterialRow } from "@/app/[locale]/(app)/dashboard/collaborate/[challengeId]/SessionMaterials";
 import { PrePulseCard } from "./PrePulseCard";
 import { ReflectionCard, ReflectionForm } from "./ReflectionCard";
 import { WeekJourney } from "./WeekJourney";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CollabInviteFlow } from "@/app/(app)/dashboard/create/CollabInviteFlow";
+import { CollabInviteFlow } from "@/app/[locale]/(app)/dashboard/create/CollabInviteFlow";
 import { SectionAttribution } from "./SectionAttribution";
 import type { ActivityRow } from "./useWorkspaceRealtime";
 

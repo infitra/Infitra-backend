@@ -15,6 +15,7 @@
  */
 
 import { useEffect } from "react";
+import { useTranslations } from "next-intl";
 
 export default function AppError({
   error,
@@ -23,6 +24,8 @@ export default function AppError({
   error: Error & { digest?: string };
   unstable_retry: () => void;
 }) {
+  const t = useTranslations("error");
+
   useEffect(() => {
     console.error("[app error boundary]", error);
   }, [error]);
@@ -46,11 +49,10 @@ export default function AppError({
           className="font-black font-headline tracking-tight"
           style={{ color: "#0F2229", fontSize: "clamp(1.4rem, 5vw, 1.9rem)", letterSpacing: "-0.02em" }}
         >
-          Something went wrong
+          {t("title")}
         </h1>
         <p className="text-sm mt-2.5 leading-relaxed" style={{ color: "#64748b" }}>
-          That wasn&rsquo;t supposed to happen. Try again — and if it sticks,
-          reload the page (it&rsquo;s often just an out-of-date tab).
+          {t("body")}
         </p>
         <div className="flex flex-col items-center gap-2.5 mt-6">
           <button
@@ -58,19 +60,19 @@ export default function AppError({
             className="px-6 py-2.5 rounded-full text-white text-sm font-black font-headline transition-transform hover:scale-[1.02]"
             style={{ backgroundColor: "#FF6130", boxShadow: "0 4px 14px rgba(255,97,48,0.35)" }}
           >
-            Try again
+            {t("retry")}
           </button>
           <button
             onClick={() => window.location.reload()}
             className="text-xs font-bold font-headline"
             style={{ color: "#0891b2" }}
           >
-            Reload the page
+            {t("reload")}
           </button>
         </div>
         {error?.digest && (
           <p className="text-[10px] mt-6" style={{ color: "#cbd5e1", fontFamily: "monospace" }}>
-            ref: {error.digest}
+            {t("reference", { digest: error.digest })}
           </p>
         )}
       </div>
