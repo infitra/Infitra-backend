@@ -1,0 +1,6 @@
+[
+  "app/[locale]/error.tsx",
+  "app/[locale]/not-found.tsx",
+  "app/[locale]/[...rest]",
+  "app/components/NotFoundPage.tsx"
+]

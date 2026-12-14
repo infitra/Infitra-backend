@@ -1,3 +1,5 @@
+"use client";
+
 import { useTranslations } from "next-intl";
 
 /**
@@ -12,6 +14,12 @@ import { useTranslations } from "next-intl";
  * kept the site's <html> and fonts. One level deeper, Next supplies nothing,
  * and a 404 would replace the language layout itself, <html> and <body>
  * included. These three files put the boundaries back where they were.
+ *
+ * A Client Component on purpose. Next renders the 404 of a folder into every
+ * page below it ahead of time. As a Server Component it asked the server for
+ * the language, which turned the cached sign-in pages (/login, /beta-access,
+ * /forgot-password) into pages rendered on every request. Here the text
+ * comes from the provider in app/[locale]/layout.tsx and nothing is asked.
  */
 export function NotFoundPage() {
   const t = useTranslations("error");
