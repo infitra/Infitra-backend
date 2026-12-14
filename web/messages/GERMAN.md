@@ -101,6 +101,7 @@ When unsure whether a word is a brand word: ask Yves, do not guess.
 | sign in / sign out | Anmelden / Abmelden | Einloggen |
 | sign up | Konto erstellen | Registrieren |
 | check out | buchen und bezahlen | auschecken |
+| join (a live session) | Teilnehmen | Beitreten |
 
 ### Proposed (Yves decides)
 
@@ -111,7 +112,6 @@ When unsure whether a word is a brand word: ask Yves, do not guess.
 | collaborator (the other expert) | Kooperationspartner | Mitwirkende |
 | founding member badge | Auszeichnung «Gründungsmitglied» | Badge |
 | apply (for the pilot) | bewerben, Bewerbung | anmelden |
-| join (a live session) | Beitreten | Teilnehmen |
 | invite, invitation | einladen, Einladung | |
 | draft / publish / preview | Entwurf / veröffentlichen / Vorschau | |
 | buy (an Experience) | buchen | kaufen |
