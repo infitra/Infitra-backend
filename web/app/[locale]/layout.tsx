@@ -1,16 +1,9 @@
-import { Inter } from "next/font/google";
 import { notFound } from "next/navigation";
 import Script from "next/script";
 import { hasLocale, NextIntlClientProvider } from "next-intl";
 import { getMessages, setRequestLocale } from "next-intl/server";
 import { routing } from "@/i18n/routing";
 import "../globals.css";
-
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  weight: ["300", "400", "500", "600"],
-});
 
 // Umami analytics (cloud.umami.is) — cookieless, so no consent banner
 // needed, and the free tier (100k events/mo) is far beyond pilot volume.
@@ -50,7 +43,7 @@ export default async function RootLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} className={`${inter.variable} h-full`}>
+    <html lang={locale} className="h-full">
       <head>
         {/* General Sans is SELF-HOSTED (globals.css @font-face, files in
             public/fonts) — the old Fontshare CDN link sent every visitor's
@@ -61,6 +54,15 @@ export default async function RootLayout({
         <link
           rel="preload"
           href="/fonts/general-sans-700.woff2"
+          as="font"
+          type="font/woff2"
+          crossOrigin="anonymous"
+        />
+        {/* Inter is self-hosted too (globals.css). Only its latin file is
+            preloaded, as next/font did; other scripts load when used. */}
+        <link
+          rel="preload"
+          href="/fonts/inter-latin.woff2"
           as="font"
           type="font/woff2"
           crossOrigin="anonymous"

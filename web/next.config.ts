@@ -17,6 +17,18 @@ const nextConfig: NextConfig = {
       { source: "/founding-group", destination: "/founding-network", permanent: true },
     ];
   },
+  async headers() {
+    return [
+      // Self-hosted fonts (General Sans, Inter) never change under the same
+      // name, so browsers may keep them a year, as next/font's copies were.
+      // public/ files otherwise revalidate on every visit. A changed font
+      // needs a new file name.
+      {
+        source: "/fonts/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
+  },
   images: {
     // Allow next/image to optimize Supabase Storage public object URLs.
     // The Vercel optimizer fetches the (large) source PNG server-side once,
