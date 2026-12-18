@@ -110,7 +110,9 @@ function PublicCard({ m }: { m: FoundingMember }) {
 }
 
 export function Hero({ members }: { members: FoundingMember[] }) {
-  const shown = members.slice(0, 6);
+  // Every public member: the band loops, so it holds any number. A cap here
+  // hid the 7th member from the landing while /founding-network showed her.
+  const shown = members;
   const showCards = shown.length > 0;
 
   return (
